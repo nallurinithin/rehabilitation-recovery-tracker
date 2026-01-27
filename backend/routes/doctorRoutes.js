@@ -5,6 +5,7 @@ import Connection from '../models/Connection.js';
 import Notification from '../models/Notification.js';
 import PatientUpdate from '../models/PatientUpdate.js';
 import AssignedTask from '../models/AssignedTask.js';
+import ScheduledTask from '../models/ScheduledTask.js';
 import auth from '../middleware/auth.js';
 
 const router = express.Router();
@@ -327,13 +328,53 @@ router.get('/patient-updates/:connectionId', auth, async (req, res) => {
 });
 
 // @route   GET /api/doctors/connection/:connectionId/tasks
-// @desc    Get assigned tasks for a connection (Doctor View)
+// @desc    Get assigned tasks for a connection (Doctor View) with TODAY's status
 router.get('/connection/:connectionId/tasks', auth, async (req, res) => {
     try {
         console.log(`Debug Tasks: Fetching tasks for connection ${req.params.connectionId}`);
         const tasks = await AssignedTask.find({ connectionId: req.params.connectionId }).sort({ createdAt: -1 });
+
+        // Fetch Today's Scheduled Instances to get real-time status
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const scheduledInstances = await ScheduledTask.find({
+            connectionId: req.params.connectionId,
+            taskType: 'AssignedTask',
+            scheduledDate: { $gte: today }
+        });
+
+        // Map status
+        const schedulingMap = scheduledInstances.reduce((acc, curr) => {
+            acc[curr.originalTaskId.toString()] = curr;
+            return acc;
+        }, {});
+
+        const tasksWithStatus = tasks.map(task => {
+            const instance = schedulingMap[task._id.toString()];
+            const taskObj = task.toObject();
+
+            if (instance) {
+                // Overlay status from today's instance
+                taskObj.isCompleted = instance.status === 'completed';
+                taskObj.lastCompletedAt = instance.completedAt;
+
+                // Also smart reset check for display consistency (optional, but good for sync)
+                if (instance.status === 'completed' && task.resetIntervalSeconds) {
+                    const now = new Date();
+                    const resetTime = new Date(instance.completedAt.getTime() + (task.resetIntervalSeconds * 1000));
+                    if (now > resetTime) {
+                        taskObj.isCompleted = false; // It has reset
+                    }
+                }
+            } else {
+                taskObj.isCompleted = false; // No instance = not done (or not scheduled yet)
+            }
+            return taskObj;
+        });
+
         console.log(`Debug Tasks: Found ${tasks.length} tasks`);
-        res.json(tasks);
+        res.json(tasksWithStatus);
     } catch (err) {
         console.error(err.message);
         res.status(500).send('Server Error');
@@ -358,12 +399,39 @@ router.post('/assign-plan', auth, async (req, res) => {
             videoTitle,
             youtubeId,
             frequencyHours: frequencyHours || 24,
-            resetIntervalSeconds: resetIntervalSeconds || (frequencyHours ? frequencyHours * 3600 : 86400)
+            resetIntervalSeconds: resetIntervalSeconds || (frequencyHours ? frequencyHours * 3600 : 86400),
+            scheduling: {
+                frequency: 'Daily', // Defaulting to Daily for now as UI doesn't send complex sched yet
+                startDate: new Date(),
+                status: 'Active'
+            }
         });
 
         await newTask.save();
-        res.json(newTask); // Added back res.json(newTask) for proper response
-    } catch (err) { // Added catch block
+
+        // INTEGRATION: Create Immediate Instance for Today
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        try {
+            await ScheduledTask.create({
+                originalTaskId: newTask._id,
+                taskType: 'AssignedTask',
+                connectionId: connection._id,
+                patientId: connection.patientId,
+                scheduledDate: today,
+                status: 'scheduled',
+                titleSnapshot: newTask.videoTitle || 'Assigned Exercise',
+                videoUrlSnapshot: newTask.youtubeId
+            });
+            console.log(`Immediate task instance created for ${newTask._id}`);
+        } catch (schedErr) {
+            console.error("Failed to create immediate schedule:", schedErr.message);
+            // Non-blocking error, cron will catch it later if missed
+        }
+
+        res.json(newTask);
+    } catch (err) {
         console.error(err.message);
         res.status(500).send('Server Error');
     }
@@ -382,6 +450,20 @@ router.put('/connection/:connectionId/reset-progress', auth, async (req, res) =>
             return res.status(401).json({ msg: 'Not authorized' });
         }
 
+        // Logic update: "Reset" now acts as clearing 'completed' status of TODAY's tasks?
+        // Or re-creating them? 
+        // User said: "Reset patient progress (already exists – integrate cleanly)"
+        // Since we track history now, typically we don't 'erase' history.
+        // But if the doctor wants to force them to do it again TODAY:
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        await ScheduledTask.updateMany(
+            { connectionId, scheduledDate: today, status: 'completed' },
+            { $set: { status: 'scheduled', completedAt: null } }
+        );
+
+        // Also explicitly support legay reset just in case but it's not used by new routes
         await AssignedTask.updateMany(
             { connectionId: connectionId },
             {
@@ -392,7 +474,7 @@ router.put('/connection/:connectionId/reset-progress', auth, async (req, res) =>
             }
         );
 
-        res.json({ msg: 'Progress reset successfully' });
+        res.json({ msg: 'Progress reset successfully for today' });
 
     } catch (err) {
         console.error(err.message);
@@ -476,6 +558,10 @@ router.post('/tasks/delete', auth, async (req, res) => {
 
         await AssignedTask.deleteMany({ _id: { $in: validTaskIds } });
 
+        // Also cleanup scheduled instances? Or keep history?
+        // Usually soft delete or archive is better. If hard delete requested:
+        await ScheduledTask.deleteMany({ originalTaskId: { $in: validTaskIds } });
+
         res.json({ msg: `Deleted ${validTaskIds.length} tasks` });
 
     } catch (err) {
@@ -504,11 +590,37 @@ router.post('/manual-tasks', auth, async (req, res) => {
             title,
             description,
             type,
-            frequency,
-            reminderInterval
+            frequency, // Will map to scheduling.frequency automatically via schema default if matching enum
+            reminderInterval,
+            scheduling: {
+                frequency: frequency || 'Daily',
+                startDate: new Date(),
+                status: 'Active'
+            }
         });
 
         await newTask.save();
+
+        // INTEGRATION: Create Immediate Instance
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        try {
+            await ScheduledTask.create({
+                originalTaskId: newTask._id,
+                taskType: 'ManualTask',
+                connectionId: connection._id,
+                patientId: connection.patientId,
+                scheduledDate: today,
+                status: 'scheduled',
+                titleSnapshot: newTask.title,
+                videoUrlSnapshot: null
+            });
+            console.log(`Immediate manual task created for ${newTask._id}`);
+        } catch (schedErr) {
+            console.error("Failed to create immediate schedule:", schedErr.message);
+        }
+
         res.json(newTask);
     } catch (err) {
         console.error(err.message);
@@ -517,13 +629,41 @@ router.post('/manual-tasks', auth, async (req, res) => {
 });
 
 // @route   GET /api/doctors/connection/:connectionId/manual-tasks
-// @desc    Get manual tasks for a connection
+// @desc    Get manual tasks for a connection with Today's status
 router.get('/connection/:connectionId/manual-tasks', auth, async (req, res) => {
     try {
         const { connectionId } = req.params;
-        // Auth check omitted for brevity in `find` but good to have
         const tasks = await ManualTask.find({ connectionId }).sort({ createdAt: -1 });
-        res.json(tasks);
+
+        // Fetch Today's Scheduled Instances
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const scheduledInstances = await ScheduledTask.find({
+            connectionId,
+            taskType: 'ManualTask',
+            scheduledDate: { $gte: today }
+        });
+
+        const schedulingMap = scheduledInstances.reduce((acc, curr) => {
+            acc[curr.originalTaskId.toString()] = curr;
+            return acc;
+        }, {});
+
+        const tasksWithStatus = tasks.map(task => {
+            const instance = schedulingMap[task._id.toString()];
+            const taskObj = task.toObject();
+
+            if (instance) {
+                taskObj.instanceStatus = instance.status === 'completed' ? 'Completed' : 'Pending';
+                // Smart reset check irrelevant for "Assigned" list view usually, but consistency helps
+            } else {
+                taskObj.instanceStatus = 'Pending';
+            }
+            return taskObj;
+        });
+
+        res.json(tasksWithStatus);
     } catch (err) {
         console.error(err.message);
         res.status(500).send('Server Error');

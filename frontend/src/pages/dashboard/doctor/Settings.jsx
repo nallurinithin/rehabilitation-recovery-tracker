@@ -27,6 +27,15 @@ const DoctorSettings = () => {
         painThreshold: 7
     });
 
+    // Doctor Profile Form List
+    const [profileForm, setProfileForm] = useState({
+        experience: '',
+        patientsTreated: '',
+        successRate: '',
+        about: '',
+        availabilityStatus: 'Available' // moved here for cohesion
+    });
+
     useEffect(() => {
         fetchSettings();
     }, []);
@@ -39,7 +48,19 @@ const DoctorSettings = () => {
             });
             setUser(res.data);
 
-            if (res.data.availabilityStatus) setAvailability(res.data.availabilityStatus);
+            if (res.data.availabilityStatus) {
+                setAvailability(res.data.availabilityStatus);
+                setProfileForm(prev => ({ ...prev, availabilityStatus: res.data.availabilityStatus }));
+            }
+            // Populate profile fields
+            setProfileForm(prev => ({
+                ...prev,
+                experience: res.data.experience || '',
+                patientsTreated: res.data.patientsTreated || '',
+                successRate: res.data.successRate || '',
+                about: res.data.about || ''
+            }));
+
             if (res.data.settings?.notifications) setNotifications(prev => ({ ...prev, ...res.data.settings.notifications }));
             if (res.data.settings?.programDefaults) setProgramDefaults(prev => ({ ...prev, ...res.data.settings.programDefaults }));
 
@@ -54,14 +75,23 @@ const DoctorSettings = () => {
     const handleUpdate = async (payloadKey, payloadData) => {
         try {
             const token = localStorage.getItem('token');
-            const url = payloadKey === 'availabilityStatus'
+            // If updating profileForm fields, use /api/auth/profile
+            const isProfileUpdate = ['experience', 'patientsTreated', 'successRate', 'about', 'availabilityStatus', 'profileForm'].includes(payloadKey);
+
+            const url = isProfileUpdate
                 ? 'http://localhost:5000/api/auth/profile'
                 : 'http://localhost:5000/api/auth/settings';
 
             // Construct body
             let body = {};
-            if (payloadKey === 'availabilityStatus') {
-                body = { availabilityStatus: payloadData };
+            if (isProfileUpdate) {
+                // If it's a bulk update (like from the save button), payloadData is the whole object
+                // If it's a single field update, payloadData is the value
+                if (typeof payloadData === 'object' && payloadData !== null) {
+                    body = payloadData;
+                } else {
+                    body = { [payloadKey]: payloadData };
+                }
             } else {
                 body = { [payloadKey]: payloadData };
             }
@@ -69,13 +99,23 @@ const DoctorSettings = () => {
             await axios.put(url, body, {
                 headers: { 'x-auth-token': token }
             });
+
             // Toast mainly for manual saves, toggles are silent success usually
-            if (payloadKey === 'programDefaults' || payloadKey === 'availabilityStatus') {
+            if (payloadKey === 'programDefaults') {
                 toast.success("Settings Saved");
+            } else if (payloadKey === 'profileForm') {
+                toast.success("Profile Updated Successfully");
             }
         } catch (error) {
-            toast.error("Update failed");
+            console.error("Update Error:", error);
+            const errorMessage = error.response?.data?.message || "Update failed";
+            toast.error(errorMessage);
         }
+    };
+
+    // Handler for saving the entire profile form
+    const handleProfileSave = () => {
+        handleUpdate('profileForm', profileForm);
     };
 
     const handleToggle = (key) => {
@@ -194,13 +234,65 @@ const DoctorSettings = () => {
                                 </div>
 
                                 <div className="pt-4 border-t border-gray-100 dark:border-slate-800">
+                                    <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Professional Details</h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Experience</label>
+                                            <input
+                                                type="text"
+                                                placeholder="e.g. 5+ Years"
+                                                value={profileForm.experience}
+                                                onChange={e => setProfileForm({ ...profileForm, experience: e.target.value })}
+                                                className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 dark:bg-slate-800"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Patients Treated</label>
+                                            <input
+                                                type="text"
+                                                placeholder="e.g. 100+"
+                                                value={profileForm.patientsTreated}
+                                                onChange={e => setProfileForm({ ...profileForm, patientsTreated: e.target.value })}
+                                                className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 dark:bg-slate-800"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Success Rate</label>
+                                            <input
+                                                type="text"
+                                                placeholder="e.g. 95%"
+                                                value={profileForm.successRate}
+                                                onChange={e => setProfileForm({ ...profileForm, successRate: e.target.value })}
+                                                className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 dark:bg-slate-800"
+                                            />
+                                        </div>
+                                        <div className="md:col-span-2">
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">About</label>
+                                            <textarea
+                                                rows="3"
+                                                placeholder="Tell patients about your expertise..."
+                                                value={profileForm.about}
+                                                onChange={e => setProfileForm({ ...profileForm, about: e.target.value })}
+                                                className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 dark:bg-slate-800"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="mt-4 flex justify-end">
+                                        <button onClick={handleProfileSave} className="flex items-center gap-2 px-6 py-2 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700">
+                                            <Save size={18} /> Update Profile
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="pt-4 border-t border-gray-100 dark:border-slate-800">
                                     <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Availability Status</h3>
                                     <div className="grid grid-cols-3 gap-4">
                                         {['Available', 'Busy', 'On Leave'].map(status => (
                                             <button
                                                 key={status}
                                                 onClick={() => {
-                                                    setAvailability(status);
+                                                    setAvailability(status); // local toggle UI
+                                                    setProfileForm(prev => ({ ...prev, availabilityStatus: status }));
                                                     handleUpdate('availabilityStatus', status);
                                                 }}
                                                 className={`py-3 rounded-xl border-2 font-bold text-sm transition-all ${availability === status

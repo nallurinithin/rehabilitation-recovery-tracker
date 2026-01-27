@@ -119,7 +119,7 @@ const NotificationCenter = () => {
                                                     </p>
                                                 )}
                                                 <p className="text-[10px] text-gray-400 mt-2">
-                                                    {new Date(notif.createdAt).toLocaleDateString()}
+                                                    {new Date(notif.createdAt).toLocaleString()}
                                                 </p>
                                             </div>
                                             {!notif.read && (

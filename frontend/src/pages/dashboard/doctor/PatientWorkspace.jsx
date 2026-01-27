@@ -15,8 +15,8 @@ import {
     Trash2,
     CheckSquare,
     List,
-    Video
-
+    Video,
+    ListOrdered
 } from 'lucide-react';
 
 
@@ -269,31 +269,50 @@ const PatientWorkspace = () => {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Task Title <span className="text-red-500">*</span></label>
-                                    <input type="text" placeholder="e.g. Morning Stretch" className="w-full p-2 rounded-lg border border-gray-200 dark:bg-slate-800 dark:border-slate-700 text-sm" value={newTask.title} onChange={e => setNewTask({ ...newTask, title: e.target.value })} />
+                                    <input type="text" placeholder="e.g. Morning Stretch" className="w-full p-2 rounded-lg border border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm" value={newTask.title} onChange={e => setNewTask({ ...newTask, title: e.target.value })} />
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Type</label>
-                                    <select className="w-full p-2 rounded-lg border border-gray-200 dark:bg-slate-800 dark:border-slate-700 text-sm" value={newTask.type} onChange={e => setNewTask({ ...newTask, type: e.target.value })}>
+                                    <select className="w-full p-2 rounded-lg border border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm" value={newTask.type} onChange={e => setNewTask({ ...newTask, type: e.target.value })}>
                                         <option value="Exercise">Exercise</option>
                                         <option value="Instruction">Instruction</option>
                                     </select>
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Description (Optional)</label>
-                                <textarea className="w-full p-2 rounded-lg border border-gray-200 dark:bg-slate-800 dark:border-slate-700 text-sm h-20 resize-none" placeholder="Add details about this task..." value={newTask.description} onChange={e => setNewTask({ ...newTask, description: e.target.value })}></textarea>
+                                <div className="flex justify-between items-center mb-1">
+                                    <label className="block text-xs font-bold text-gray-500 uppercase">Description (Optional)</label>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const text = newTask.description;
+                                            if (!text) return;
+                                            const lines = text.split('\n').filter(l => l.trim());
+                                            const formatted = lines.map((l, i) => {
+                                                if (/^\d+\./.test(l)) return l; // Already numbered
+                                                return `${i + 1}. ${l}`;
+                                            }).join('\n');
+                                            setNewTask({ ...newTask, description: formatted });
+                                        }}
+                                        className="text-xs flex items-center gap-1 text-indigo-600 hover:text-indigo-700 font-medium"
+                                        title="Convert to numbered list"
+                                    >
+                                        <ListOrdered size={14} /> Format as List
+                                    </button>
+                                </div>
+                                <textarea className="w-full p-2 rounded-lg border border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm h-28 resize-none font-mono" placeholder="Add details about this task...&#10;1. Step one&#10;2. Step two" value={newTask.description} onChange={e => setNewTask({ ...newTask, description: e.target.value })}></textarea>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Frequency</label>
-                                    <select className="w-full p-2 rounded-lg border border-gray-200 dark:bg-slate-800 dark:border-slate-700 text-sm" value={newTask.frequency} onChange={e => setNewTask({ ...newTask, frequency: e.target.value })}>
+                                    <select className="w-full p-2 rounded-lg border border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm" value={newTask.frequency} onChange={e => setNewTask({ ...newTask, frequency: e.target.value })}>
                                         <option value="Daily">Daily</option>
                                         <option value="Alternate Days">Alternate Days</option>
                                     </select>
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Reset Interval (Hours)</label>
-                                    <input type="number" min="1" className="w-full p-2 rounded-lg border border-gray-200 dark:bg-slate-800 dark:border-slate-700 text-sm" value={newTask.reminderInterval} onChange={e => setNewTask({ ...newTask, reminderInterval: parseInt(e.target.value) || 24 })} />
+                                    <input type="number" min="1" className="w-full p-2 rounded-lg border border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white text-sm" value={newTask.reminderInterval} onChange={e => setNewTask({ ...newTask, reminderInterval: parseInt(e.target.value) || 24 })} />
                                 </div>
                             </div>
                             <button type="submit" className="w-full bg-indigo-600 text-white rounded-lg py-2 font-bold hover:bg-indigo-700 transition-colors">Add Task</button>
@@ -326,7 +345,7 @@ const PatientWorkspace = () => {
                                                     <span className="text-xs text-gray-500 font-bold uppercase mr-1">Reset In:</span>
                                                     {['d', 'h', 'm', 's'].map(u => (
                                                         <div key={u} className="flex items-center">
-                                                            <input type="number" min="0" placeholder="0" value={timer[u]} onChange={(e) => handleTimerChange(video._id, u, e.target.value)} className="w-10 h-8 text-center text-sm border border-gray-200 rounded-md focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+                                                            <input type="number" min="0" placeholder="0" value={timer[u]} onChange={(e) => handleTimerChange(video._id, u, e.target.value)} className="w-10 h-8 text-center text-sm border border-gray-200 rounded-md focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:bg-slate-700 dark:border-slate-600 dark:text-white" />
                                                             <span className="text-xs text-gray-400 ml-1 mr-2">{u}</span>
                                                         </div>
                                                     ))}

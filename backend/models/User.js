@@ -55,19 +55,15 @@ const userSchema = new mongoose.Schema({
   },
   experience: {
     type: String, // e.g. "12 Years"
-    default: "5+ Years"
   },
   patientsTreated: {
     type: String, // e.g. "500+"
-    default: "100+"
   },
   successRate: {
     type: String, // e.g. "98%"
-    default: "95%"
   },
   about: {
     type: String,
-    default: "Specializes in rehabilitation."
   },
   // Profile Details (Patient/Common)
   age: { type: Number },
@@ -114,7 +110,12 @@ const userSchema = new mongoose.Schema({
       resetIntervalHours: { type: Number, default: 24 },
       painThreshold: { type: Number, default: 7 }
     }
-  }
+  },
+
+  // Password Reset OTP Fields
+  resetOtpHash: { type: String },
+  resetOtpExpires: { type: Date },
+  resetOtpAttempts: { type: Number, default: 0 }
 }, {
   timestamps: true
 });

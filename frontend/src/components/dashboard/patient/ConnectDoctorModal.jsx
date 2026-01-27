@@ -247,7 +247,15 @@ const ConnectDoctorModal = ({ isOpen, onClose }) => {
                                         {doc.firstName[0]}
                                     </div>
                                     <div className="flex-1">
-                                        <h3 className="font-bold text-gray-900 dark:text-white">Dr. {doc.firstName} {doc.lastName}</h3>
+                                        <div className="flex items-center gap-2">
+                                            <h3 className="font-bold text-gray-900 dark:text-white">Dr. {doc.firstName} {doc.lastName}</h3>
+                                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${doc.availabilityStatus === 'Available' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800' :
+                                                    doc.availabilityStatus === 'Busy' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800' :
+                                                        'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-900/20 dark:text-orange-400 dark:border-orange-800'
+                                                }`}>
+                                                {doc.availabilityStatus || 'Available'}
+                                            </span>
+                                        </div>
                                         <p className="text-sm text-indigo-600 dark:text-indigo-400 font-medium">{doc.domain}</p>
                                     </div>
                                     <div className="flex gap-2">
@@ -276,7 +284,15 @@ const ConnectDoctorModal = ({ isOpen, onClose }) => {
                                 {selectedDoctor.firstName[0]}
                             </div>
                             <div>
-                                <h3 className="text-2xl font-bold text-gray-900 dark:text-white">Dr. {selectedDoctor.firstName} {selectedDoctor.lastName}</h3>
+                                <div className="flex items-center justify-center gap-2 mb-1">
+                                    <h3 className="text-2xl font-bold text-gray-900 dark:text-white">Dr. {selectedDoctor.firstName} {selectedDoctor.lastName}</h3>
+                                    <span className={`text-xs px-3 py-1 rounded-full font-bold border ${selectedDoctor.availabilityStatus === 'Available' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800' :
+                                            selectedDoctor.availabilityStatus === 'Busy' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800' :
+                                                'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-900/20 dark:text-orange-400 dark:border-orange-800'
+                                        }`}>
+                                        {selectedDoctor.availabilityStatus || 'Available'}
+                                    </span>
+                                </div>
                                 <p className="text-lg text-indigo-600 dark:text-indigo-400">{selectedDoctor.domain}</p>
                             </div>
 

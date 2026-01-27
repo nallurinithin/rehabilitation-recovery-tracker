@@ -2,12 +2,20 @@ import mongoose from 'mongoose';
 
 const NotificationSchema = new mongoose.Schema({
     userId: {
-        type: String, // Recipient ID (Patient)
+        type: String, // Recipient ID (Doctor)
+        required: true
+    },
+    senderId: {
+        type: String, // Sender ID (Patient)
+        required: true
+    },
+    connectionId: {
+        type: String,
         required: true
     },
     type: {
         type: String,
-        enum: ['info', 'decline', 'success', 'warning'],
+        enum: ['info', 'decline', 'success', 'warning', 'patient_update', 'task_completion'],
         default: 'info'
     },
     message: {

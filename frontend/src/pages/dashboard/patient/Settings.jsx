@@ -217,7 +217,7 @@ const PatientSettings = () => {
                                             type="number"
                                             value={profileForm.age}
                                             onChange={e => setProfileForm({ ...profileForm, age: e.target.value })}
-                                            className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none bg-transparent"
+                                            className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white"
                                         />
                                     </div>
                                     <div>
@@ -225,7 +225,7 @@ const PatientSettings = () => {
                                         <select
                                             value={profileForm.gender}
                                             onChange={e => setProfileForm({ ...profileForm, gender: e.target.value })}
-                                            className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none bg-transparent"
+                                            className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white"
                                         >
                                             <option value="">Select...</option>
                                             <option value="Male">Male</option>
@@ -241,7 +241,7 @@ const PatientSettings = () => {
                                             placeholder="e.g. 5'10"
                                             value={profileForm.height}
                                             onChange={e => setProfileForm({ ...profileForm, height: e.target.value })}
-                                            className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none bg-transparent"
+                                            className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white"
                                         />
                                     </div>
                                     <div>
@@ -251,7 +251,7 @@ const PatientSettings = () => {
                                             placeholder="e.g. 75kg"
                                             value={profileForm.weight}
                                             onChange={e => setProfileForm({ ...profileForm, weight: e.target.value })}
-                                            className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none bg-transparent"
+                                            className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white"
                                         />
                                     </div>
                                 </div>

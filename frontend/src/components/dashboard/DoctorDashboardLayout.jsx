@@ -1,11 +1,15 @@
 import { useState, useEffect } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { LogOut, Users, Calendar, Activity, User, Settings, Clock } from 'lucide-react';
+import { LogOut, Users, Calendar, Activity, User, Settings, Clock, MessageCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
 
+import NotificationCenter from './NotificationCenter';
+import ChatPanel from '../chat/ChatPanel';
+
 const DoctorSidebar = () => {
     const navigate = useNavigate();
+
     const location = useLocation();
 
     const logout = () => {
@@ -77,7 +81,7 @@ const DoctorSidebar = () => {
     );
 };
 
-const DoctorNavbar = () => {
+const DoctorNavbar = ({ onOpenChat }) => {
     const [doctor, setDoctor] = useState(null);
 
     useEffect(() => {
@@ -115,6 +119,14 @@ const DoctorNavbar = () => {
 
                 </div>
                 <div className="flex items-center gap-4">
+                    <button
+                        onClick={onOpenChat}
+                        className="relative p-2 text-gray-400 hover:text-indigo-600 transition-colors rounded-full hover:bg-gray-100 dark:hover:bg-slate-800"
+                        title="Messages"
+                    >
+                        <MessageCircle size={22} />
+                    </button>
+                    <NotificationCenter />
                     <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 flex items-center justify-center font-bold">
                         {doctor.firstName[0]}
                     </div>
@@ -125,17 +137,25 @@ const DoctorNavbar = () => {
 };
 
 const DoctorDashboardLayout = () => {
+    const [isChatOpen, setIsChatOpen] = useState(false);
+
     return (
         <div className="min-h-screen bg-[#f3f4f6] dark:bg-[#0f172a] overflow-hidden flex">
             <DoctorSidebar />
 
             {/* Main Content Area */}
             <div className="flex-1 ml-64 relative h-screen overflow-y-auto">
-                <DoctorNavbar />
+                <DoctorNavbar onOpenChat={() => setIsChatOpen(true)} />
                 <main className="p-8 pt-2">
                     <Outlet />
                 </main>
             </div>
+
+            <ChatPanel
+                isOpen={isChatOpen}
+                onClose={() => setIsChatOpen(false)}
+                currentUserRole="doctor"
+            />
         </div>
     );
 };

@@ -397,7 +397,7 @@ const ProgramDashboard = () => {
                                                         </span>
                                                     )}
                                                 </div>
-                                                <p className="text-sm text-gray-500 truncate">
+                                                <p className={`text-sm text-gray-500 ${isVideo ? 'truncate' : 'whitespace-pre-wrap mt-1'}`}>
                                                     {isVideo ? 'Watch video and follow along' : (task.description || `${task.frequency || 'Daily'} • ${task.type}`)}
                                                 </p>
                                             </div>

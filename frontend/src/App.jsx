@@ -4,6 +4,9 @@ import { ThemeProvider } from './context/ThemeContext';
 import LandingPage from './components/landing/LandingPage';
 import LoginPage from './components/auth/LoginPage';
 import RegisterPage from './components/auth/RegisterPage';
+import ForgotPasswordPage from './components/auth/ForgotPasswordPage';
+import OtpVerificationPage from './components/auth/OtpVerificationPage';
+import ResetPasswordPage from './components/auth/ResetPasswordPage';
 import Contact from './Contact';
 import DashboardLayout from './components/dashboard/DashboardLayout';
 import MyRecovery from './components/dashboard/patient/MyRecovery';
@@ -18,15 +21,21 @@ import PatientSettings from './pages/dashboard/patient/Settings';
 import DoctorSettings from './pages/dashboard/doctor/Settings';
 import { SocketProvider } from './context/SocketContext';
 
+import { Toaster } from 'react-hot-toast';
+
 function App() {
   return (
     <SocketProvider>
       <ThemeProvider>
         <Router>
+          <Toaster position="top-right" />
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/verify-otp" element={<OtpVerificationPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/contact" element={<Contact />} />
 
             {/* Protected Dashboard Routes */}

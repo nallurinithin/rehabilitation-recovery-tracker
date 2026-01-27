@@ -6,23 +6,28 @@ const messageSchema = new mongoose.Schema({
         ref: 'Connection',
         required: true
     },
+    senderId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        required: true
+    },
     senderRole: {
         type: String,
         enum: ['patient', 'doctor'],
         required: true
     },
-    message: {
-        type: String,
-        required: true
-    },
-    createdAt: {
-        type: Date,
-        default: Date.now
-    },
-    read: {
-        type: Boolean,
-        default: false
-    }
+    // Snapshot context in case connection details change
+    patientId: { type: String, required: true },
+    doctorId: { type: String, required: true },
+    problemDomain: { type: String, required: true },
+
+    message: { type: String, required: true },
+    read: { type: Boolean, default: false },
+    createdAt: { type: Date, default: Date.now },
+
+    // Soft Delete / Hide Flags
+    deletedByPatient: { type: Boolean, default: false },
+    deletedByDoctor: { type: Boolean, default: false }
 });
 
 const Message = mongoose.model('Message', messageSchema);

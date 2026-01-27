@@ -7,6 +7,9 @@ import PatientUpdate from '../models/PatientUpdate.js';
 import AssignedTask from '../models/AssignedTask.js';
 import Connection from '../models/Connection.js';
 import ManualTask from '../models/ManualTask.js';
+import Notification from '../models/Notification.js';
+import User from '../models/User.js';
+import ScheduledTask from '../models/ScheduledTask.js';
 
 const router = express.Router();
 const __filename = fileURLToPath(import.meta.url);
@@ -91,6 +94,36 @@ router.post('/update', [auth, upload.array('files', 3)], async (req, res) => {
             await update.save();
         }
 
+
+
+        // --- NOTIFICATION COMPONENT ---
+        const patient = await User.findById(req.user.id);
+        if (patient && connection) {
+            let notifMessage = '';
+            let notifType = 'patient_update';
+
+            if (painLevel !== undefined && painLevel !== null && painLevel !== '') {
+                notifMessage = `${patient.firstName} ${patient.lastName} (ID: ${patient.patientId || 'N/A'}) updated their pain level to ${painLevel}.`;
+            }
+            if (filesData.length > 0) {
+                const fileMsg = `Uploaded ${filesData.length} new file(s).`;
+                notifMessage = notifMessage ? `${notifMessage} ${fileMsg}` : `${patient.firstName} ${patient.lastName} (ID: ${patient.patientId || 'N/A'}) ${fileMsg}`;
+            }
+
+            if (notifMessage) {
+                const notification = new Notification({
+                    userId: connection.doctorId, // Send to Doctor
+                    senderId: req.user.id,       // From Patient
+                    connectionId: connection._id,
+                    type: notifType,
+                    message: notifMessage,
+                    read: false
+                });
+                await notification.save();
+            }
+        }
+        // -----------------------------
+
         res.json(update);
 
     } catch (err) {
@@ -139,7 +172,18 @@ router.get('/progress/:connectionId', auth, async (req, res) => {
         const now = new Date();
         const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
         const updatesLast7Days = updates.filter(u => new Date(u.createdAt) >= sevenDaysAgo);
-        const uniqueDays = new Set(updatesLast7Days.map(u => new Date(u.createdAt).toDateString())).size;
+
+        // Filter for Task Completion Updates ONLY
+        const taskUpdates = updatesLast7Days.filter(u => u.note === "Patient has completed assigned exercises.");
+        const uniqueDaysSet = new Set(taskUpdates.map(u => new Date(u.createdAt).toDateString()));
+
+        // Also count TODAY if there are currently completed active tasks (even if not yet notified)
+        if (completedVideoTasks + completedManualTasks > 0) {
+            uniqueDaysSet.add(new Date().toDateString());
+        }
+
+        const uniqueDays = uniqueDaysSet.size;
+
         const consistencyScore = Math.min(Math.round((uniqueDays / 7) * 100), 100);
         stats.consistency = `${consistencyScore}% this week`;
 
@@ -148,7 +192,9 @@ router.get('/progress/:connectionId', auth, async (req, res) => {
         const completionRate = totalItems > 0 ? (completedItems / totalItems) * 100 : 0;
         const latestPain = painTrend.length > 0 ? painTrend[painTrend.length - 1].value : 5;
         const painScore = Math.max(0, Math.min(100, (11 - latestPain) * 10));
-        const recoveryScore = Math.round((consistencyScore * 0.4) + (completionRate * 0.3) + (painScore * 0.3));
+
+        // Custom Logic: If no tasks completed, score should be 0
+        const recoveryScore = completedItems === 0 ? 0 : Math.round((consistencyScore * 0.4) + (completionRate * 0.3) + (painScore * 0.3));
 
         res.json({ recoveryScore, painTrend, stats });
     } catch (err) {
@@ -192,27 +238,73 @@ router.post('/notify-tasks', auth, async (req, res) => {
 });
 
 // @route   GET /api/patient/tasks/:connectionId
-// @desc    Get assigned tasks with reset logic
+// @desc    Get TODAY's assigned tasks (Scheduled Instances) with Smart Reset
 router.get('/tasks/:connectionId', auth, async (req, res) => {
     try {
-        const tasks = await AssignedTask.find({ connectionId: req.params.connectionId });
+        const { connectionId } = req.params;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        // Fetch ScheduledTasks for this connection, specifically Video Tasks
+        const tasks = await ScheduledTask.find({
+            connectionId,
+            taskType: 'AssignedTask',
+            scheduledDate: { $lte: today }, // Today or earlier
+            status: { $in: ['scheduled', 'active', 'missed', 'completed'] }
+        }).populate('originalTaskId').sort({ scheduledDate: -1 });
+
         const now = new Date();
 
-        // Check for resets
-        const updatedTasks = await Promise.all(tasks.map(async (task) => {
-            if (task.isCompleted && task.lastCompletedAt) {
-                // Use resetIntervalSeconds if available, else fallback to frequencyHours
-                const intervalMs = (task.resetIntervalSeconds ? task.resetIntervalSeconds * 1000 : task.frequencyHours * 60 * 60 * 1000);
-                const resetTime = new Date(task.lastCompletedAt.getTime() + intervalMs);
-                if (now > resetTime) {
-                    task.isCompleted = false;
-                    await task.save();
-                }
-            }
-            return task;
-        }));
+        // Adapter to match Frontend Expectation + Smart Reset Logic
+        const response = tasks.map(t => {
+            const def = t.originalTaskId || {};
+            let isCompleted = t.status === 'completed';
 
-        res.json(updatedTasks);
+            // SMART SCHEDULING: Reset Logic
+            // If completed, check if enough time has passed to reset it
+            if (isCompleted && t.completedAt && def.resetIntervalSeconds) {
+                const resetTime = new Date(t.completedAt.getTime() + (def.resetIntervalSeconds * 1000));
+
+                // If now is past the reset time, return as Pending
+                if (now > resetTime) {
+                    isCompleted = false;
+                }
+            } else if (t.status === 'completed' && !def.resetIntervalSeconds) {
+                // If legacy task without resetInterval, default to 24h reset logic implicitly by creating 'resetDisplay'
+                // But for logic here, we stick to status unless overridden.
+            }
+
+            // Filter out old completed tasks from previous days IF they are not effectively "reset" (pending)
+            // But actually, ScheduledTasks are daily instances. 
+            // If it's from yesterday and completed, and reset time passed, does it show up today?
+            // The NEW system creates a NEW instance for today. 
+            // So this instance is technically "Yesterday's".
+            // We should ideally only return TODAY's instance.
+            // But if the scheduler failed or hasn't run, we might want to show yesterday's?
+            // Let's stick to: Show if date is today OR if it's not completed (missed).
+            // If completed and from yesterday, hide it (new one should exist).
+
+            const tDate = new Date(t.scheduledDate);
+            tDate.setHours(0, 0, 0, 0);
+            const isToday = tDate.getTime() === today.getTime();
+
+            if (!isToday && t.status === 'completed') return null; // Hide past completed
+
+            return {
+                _id: t._id, // Instance ID
+                originalTaskId: t.originalTaskId?._id,
+                videoTitle: t.titleSnapshot,
+                youtubeId: t.videoUrlSnapshot,
+                isCompleted: isCompleted,
+                status: isCompleted ? 'Completed' : 'Pending',
+                scheduledDate: t.scheduledDate,
+                // Pass reset info for UI
+                resetIntervalSeconds: def.resetIntervalSeconds || 86400,
+                frequencyHours: (def.resetIntervalSeconds || 86400) / 3600
+            };
+        }).filter(Boolean); // Remove nulls
+
+        res.json(response);
     } catch (err) {
         console.error(err.message);
         res.status(500).send('Server Error');
@@ -220,17 +312,14 @@ router.get('/tasks/:connectionId', auth, async (req, res) => {
 });
 
 // @route   PUT /api/patient/task/:taskId/complete
-// @desc    Mark task as complete
+// @desc    Mark task INSTANCE as complete
 router.put('/task/:taskId/complete', auth, async (req, res) => {
     try {
-        const task = await AssignedTask.findById(req.params.taskId);
-        if (!task) return res.status(404).json({ msg: 'Task not found' });
+        const task = await ScheduledTask.findById(req.params.taskId);
+        if (!task) return res.status(404).json({ msg: 'Task instance not found' });
 
-        // Basic auth check: usually ensure patient owns the connection linked to task
-        // Skipping deep check for speed, assuming ID knowledge implies access or user is authorized via connection check if strict.
-
-        task.isCompleted = true;
-        task.lastCompletedAt = new Date();
+        task.status = 'completed';
+        task.completedAt = new Date(); // Update timestamp for reset logic
         await task.save();
 
         res.json(task);
@@ -243,34 +332,52 @@ router.put('/task/:taskId/complete', auth, async (req, res) => {
 
 
 // @route   GET /api/patient/manual-tasks/:connectionId
-// @desc    Get manual tasks with auto-reset logic
+// @desc    Get TODAY's manual tasks
 router.get('/manual-tasks/:connectionId', auth, async (req, res) => {
     try {
         const { connectionId } = req.params;
-        let tasks = await ManualTask.find({ connectionId });
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
 
-        const now = new Date();
-        const updatedTasks = [];
+        const tasks = await ScheduledTask.find({
+            connectionId,
+            taskType: 'ManualTask',
+            scheduledDate: { $lte: today },
+            status: { $in: ['scheduled', 'active', 'missed', 'completed'] }
+        }).sort({ scheduledDate: -1 });
 
-        for (let task of tasks) {
-            if (task.status === 'Completed' && task.lastCompletedAt) {
-                const completedTime = new Date(task.lastCompletedAt);
-                const diffHours = (now - completedTime) / (1000 * 60 * 60);
-
-                let shouldReset = false;
-                if (task.frequency === 'Daily' && diffHours >= 24) shouldReset = true;
-                if (task.frequency === 'Alternate Days' && diffHours >= 48) shouldReset = true;
-
-                if (shouldReset) {
-                    task.status = 'Pending';
-                    task.lastCompletedAt = null;
-                    await task.save();
-                }
+        // Filter logic: Only show completed if from today.
+        const visibleTasks = tasks.filter(t => {
+            if (t.status === 'completed') {
+                const tDate = new Date(t.scheduledDate);
+                tDate.setHours(0, 0, 0, 0);
+                return tDate.getTime() === today.getTime();
             }
-            updatedTasks.push(task);
-        }
+            return true;
+        });
 
-        res.json(updatedTasks);
+        // Adapter
+        const response = await Promise.all(visibleTasks.map(async t => {
+            // We need 'description', 'type', 'frequency' which are on the Original ManualTask
+            // Efficiently, we should have populated this. reliable fallback: fetch or duplicate data.
+            // For now, let's fetch original to get static details (description, type).
+            // Optimization: In scheduler, we could snapshot description/type too.
+            // Or just populate here.
+
+            const original = await ManualTask.findById(t.originalTaskId);
+
+            return {
+                _id: t._id,
+                title: t.titleSnapshot,
+                description: original ? original.description : '',
+                type: original ? original.type : 'Exercise',
+                status: t.status === 'completed' ? 'Completed' : 'Pending', // Frontend expects 'Completed'/'Pending'
+                isCompleted: t.status === 'completed',
+                frequency: original ? original.scheduling?.frequency : 'Daily'
+            };
+        }));
+
+        res.json(response);
     } catch (err) {
         console.error(err.message);
         res.status(500).send('Server Error');
@@ -278,14 +385,14 @@ router.get('/manual-tasks/:connectionId', auth, async (req, res) => {
 });
 
 // @route   PUT /api/patient/manual-tasks/:taskId/complete
-// @desc    Mark manual task as completed
+// @desc    Mark manual task INSTANCE as completed
 router.put('/manual-tasks/:taskId/complete', auth, async (req, res) => {
     try {
-        const task = await ManualTask.findById(req.params.taskId);
+        const task = await ScheduledTask.findById(req.params.taskId);
         if (!task) return res.status(404).json({ msg: 'Task not found' });
 
-        task.status = 'Completed';
-        task.lastCompletedAt = new Date();
+        task.status = 'completed';
+        task.completedAt = new Date();
         await task.save();
 
         res.json(task);

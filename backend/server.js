@@ -69,14 +69,15 @@ app.use('/api/patient', patientRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/contact', contactRoutes);
 
+import User from './models/User.js';
+import Connection from './models/Connection.js';
+
 // Socket.io Logic
 io.use((socket, next) => {
     const token = socket.handshake.auth.token || socket.handshake.query.token;
     if (token) {
         jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
             if (err) return next(new Error('Authentication error'));
-
-            // Handle both { user: { id } } and { id } payload structures
             socket.user = decoded.user || decoded;
             next();
         });
@@ -89,29 +90,86 @@ io.on('connection', (socket) => {
     console.log('User Connected:', socket.user.id);
 
     // Join room based on Connection ID
-    socket.on('join_room', (connectionId) => {
-        socket.join(connectionId);
-        console.log(`User ${socket.user.id} joined room: ${connectionId}`);
+    socket.on('join_room', async (connectionId) => {
+        try {
+            // Security Check: Ensure user belongs to this connection
+            const valUser = await User.findById(socket.user.id);
+            const connection = await Connection.findById(connectionId);
+
+            if (!valUser || !connection) {
+                console.error(`Join Error: User or Connection not found. User: ${socket.user.id}, Conn: ${connectionId}`);
+                socket.emit('error', { message: 'Connection not found' });
+                return;
+            }
+
+            let isAuthorized = false;
+            if (valUser.role === 'patient') {
+                isAuthorized = (connection.patientId === valUser.patientId || connection.patientId === String(valUser._id));
+            } else if (valUser.role === 'doctor') {
+                isAuthorized = (connection.doctorId === valUser.doctorId || connection.doctorId === String(valUser._id));
+            }
+
+            if (isAuthorized) {
+                socket.join(connectionId);
+                console.log(`User ${valUser.email} (${valUser.role}) joined room: ${connectionId}`);
+            } else {
+                console.warn(`Unauthorized join attempt by ${valUser.email} for room ${connectionId}`);
+                console.warn(`Expected: ${valUser.patientId} or ${valUser._id}, Got: ${connection.patientId}`);
+                socket.emit('error', { message: 'Unauthorized access to this chat' });
+            }
+        } catch (err) {
+            console.error('Join Room Error:', err);
+            socket.emit('error', { message: 'Server error during join' });
+        }
     });
 
     // Send Message
     socket.on('send_message', async (data) => {
-        // data: { connectionId, message, senderRole }
-        const { connectionId, message, senderRole } = data;
+        // data: { connectionId, message, clientMsgId }
+        const { connectionId, message, clientMsgId } = data;
 
         try {
-            // Save to DB
+            const valUser = await User.findById(socket.user.id);
+            const connection = await Connection.findById(connectionId);
+
+            if (!valUser || !connection) return;
+
+            // Verify sender is part of connection (Double check)
+            let isAuthorized = false;
+            if (valUser.role === 'patient') {
+                isAuthorized = (connection.patientId === valUser.patientId || connection.patientId === String(valUser._id));
+            } else if (valUser.role === 'doctor') {
+                isAuthorized = (connection.doctorId === valUser.doctorId || connection.doctorId === String(valUser._id));
+            }
+
+            if (!isAuthorized) {
+                console.warn(`Unauthorized send attempt by ${valUser.email}`);
+                return;
+            }
+
+            // Save to DB with full context
             const newMessage = new Message({
                 connectionId,
-                senderRole,
+                senderId: valUser._id,
+                senderRole: valUser.role,
+                patientId: connection.patientId,
+                doctorId: connection.doctorId,
+                problemDomain: connection.problem,
                 message,
                 createdAt: new Date(),
-                read: false
+                read: false,
+                deletedByPatient: false,
+                deletedByDoctor: false
             });
             await newMessage.save();
 
-            // Emit to Room (including sender for simplicity, or exclude sender)
-            io.to(connectionId).emit('receive_message', newMessage);
+            // Emit to Room (Echo clientMsgId for deduplication)
+            const emissionData = newMessage.toObject();
+            if (clientMsgId) {
+                emissionData.clientMsgId = clientMsgId;
+            }
+
+            io.to(connectionId).emit('receive_message', emissionData);
 
         } catch (err) {
             console.error('Socket Message Error:', err);
@@ -151,7 +209,11 @@ const connectDB = async () => {
     }
 };
 
-connectDB();
+import initCronJobs from './cronJob.js';
+
+connectDB().then(() => {
+    initCronJobs(); // Start Scheduler
+});
 
 const PORT = process.env.PORT || 5000;
 

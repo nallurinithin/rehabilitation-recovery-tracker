@@ -1,6 +1,7 @@
 import User from '../models/User.js';
 import generateToken from '../utils/generateToken.js';
 import bcrypt from 'bcryptjs';
+import sendEmail from '../utils/sendEmail.js';
 
 // @desc    Register a new user (Standard Email/Pass via Node)
 // @route   POST /api/auth/signup
@@ -222,7 +223,8 @@ const updateProfile = async (req, res) => {
 
         const allowedUpdates = [
             'age', 'gender', 'height', 'weight', // Patient
-            'availabilityStatus' // Doctor
+            'availabilityStatus', // Doctor
+            'experience', 'patientsTreated', 'successRate', 'about', 'domain' // Doctor Profile
         ];
 
         let hasUpdates = false;
@@ -361,5 +363,169 @@ const deleteAccount = async (req, res) => {
     }
 };
 
-export { registerUser, loginUser, syncUser, getUserProfile, updateProfile, updateSettings, deleteAccount, changePassword };
+
+// @desc    Forgot Password - Send OTP
+// @route   POST /api/auth/forgot-password
+// @access  Public
+const forgotPassword = async (req, res) => {
+    try {
+        const { email } = req.body;
+        const user = await User.findOne({ email });
+
+        if (!user) {
+            // Security: Don't reveal user existence
+            return res.status(200).json({ message: 'If that email exists, we have sent an OTP.' });
+        }
+
+        // Generate 6-digit OTP
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+        // Hash OTP
+        const salt = await bcrypt.genSalt(10);
+        const otphash = await bcrypt.hash(otp, salt);
+
+        // Store hash + expiry (1 minute)
+        user.resetOtpHash = otphash;
+        user.resetOtpExpires = Date.now() + 60 * 1000; // 1 minute
+        user.resetOtpAttempts = 0;
+
+        await user.save();
+
+        // Send Email
+        const message = `
+            <h1>Password Reset Request</h1>
+            <p>Your OTP is: <strong>${otp}</strong></p>
+            <p>This code is valid for 1 minute.</p>
+            <p>If you did not request this, please ignore this email.</p>
+        `;
+
+        try {
+            await sendEmail({
+                email: user.email,
+                subject: 'Password Reset OTP',
+                html: message
+            });
+
+            res.status(200).json({ message: 'OTP sent to email' });
+        } catch (emailError) {
+            user.resetOtpHash = undefined;
+            user.resetOtpExpires = undefined;
+            user.resetOtpAttempts = undefined;
+            await user.save();
+            console.error("Email Send Error:", emailError);
+            return res.status(500).json({ message: 'Email could not be sent' });
+        }
+
+    } catch (error) {
+        console.error("Forgot Password Error:", error);
+        res.status(500).json({ message: 'Server Error' });
+    }
+};
+
+// @desc    Verify OTP
+// @route   POST /api/auth/verify-otp
+// @access  Public
+const verifyOtp = async (req, res) => {
+    try {
+        const { email, otp } = req.body;
+        const user = await User.findOne({ email });
+
+        if (!user || !user.resetOtpHash || !user.resetOtpExpires) {
+            return res.status(400).json({ message: 'Invalid or expired Request' });
+        }
+
+        // Check Expiry
+        if (Date.now() > user.resetOtpExpires) {
+            return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
+        }
+
+        // Check Rate Limit (Max 3 attempts)
+        if (user.resetOtpAttempts >= 3) {
+            return res.status(429).json({ message: 'Too many failed attempts. Please request a new OTP.' });
+        }
+
+        // Verify OTP
+        const isMatch = await bcrypt.compare(otp, user.resetOtpHash);
+
+        if (!isMatch) {
+            user.resetOtpAttempts += 1;
+            await user.save();
+            return res.status(400).json({ message: 'Invalid OTP' });
+        }
+
+        // Success
+        // Extend expiry by 10 minutes to allow time for password reset
+        user.resetOtpExpires = Date.now() + 10 * 60 * 1000;
+        await user.save();
+
+        res.status(200).json({ message: 'OTP verified', valid: true });
+
+    } catch (error) {
+        console.error("Verify OTP Error:", error);
+        res.status(500).json({ message: 'Server Error' });
+    }
+};
+
+// @desc    Reset Password
+// @route   POST /api/auth/reset-password
+// @access  Public
+const resetPassword = async (req, res) => {
+    try {
+        const { email, otp, newPassword } = req.body;
+        const user = await User.findOne({ email });
+
+        if (!user || !user.resetOtpHash || !user.resetOtpExpires) {
+            return res.status(400).json({ message: 'Invalid request' });
+        }
+
+        if (Date.now() > user.resetOtpExpires) {
+            return res.status(400).json({ message: 'OTP expired' });
+        }
+
+        const isMatch = await bcrypt.compare(otp, user.resetOtpHash);
+        if (!isMatch) {
+            return res.status(400).json({ message: 'Invalid OTP' });
+        }
+
+        // Validate Password Strength
+        // At least 6 chars, 1 uppercase, 1 lowercase, 1 number, 1 symbol
+        const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{6,}$/;
+        if (!passwordRegex.test(newPassword)) {
+            return res.status(400).json({
+                message: 'Password must be at least 6 characters long and contain at least one uppercase letter, one lowercase letter, one number, and one symbol.'
+            });
+        }
+
+        // Hash new password
+        const salt = await bcrypt.genSalt(10);
+        user.password = await bcrypt.hash(newPassword, salt);
+
+        // Clear OTP fields
+        user.resetOtpHash = undefined;
+        user.resetOtpExpires = undefined;
+        user.resetOtpAttempts = undefined;
+
+        await user.save();
+
+        res.status(200).json({ message: 'Password updated successfully' });
+
+    } catch (error) {
+        console.error("Reset Password Error:", error);
+        res.status(500).json({ message: 'Server Error' });
+    }
+};
+
+export {
+    registerUser,
+    loginUser,
+    syncUser,
+    getUserProfile,
+    updateProfile,
+    updateSettings,
+    deleteAccount,
+    changePassword,
+    forgotPassword,
+    verifyOtp,
+    resetPassword
+};
 

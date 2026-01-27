@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, X, MessageSquare, Check, CheckCheck } from 'lucide-react';
+import { Send, X, MessageSquare, Check, CheckCheck, Trash2 } from 'lucide-react';
 import axios from 'axios';
 import { useSocket } from '../../context/SocketContext';
 
@@ -8,12 +8,28 @@ const ChatWindow = ({ connectionId, recipientName, currentUserRole, onClose }) =
     const [newMessage, setNewMessage] = useState('');
     const [loading, setLoading] = useState(true);
     const socket = useSocket();
+    const [error, setError] = useState(null);
     const messagesEndRef = useRef(null);
 
     console.log("ChatWindow: Socket state:", socket ? "Connected" : "Null", socket?.id);
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    };
+
+    const handleClearChat = async () => {
+        if (!window.confirm("Are you sure you want to clear this chat history? This cannot be undone.")) return;
+
+        try {
+            const token = localStorage.getItem('token');
+            await axios.put(`http://localhost:5000/api/chat/${connectionId}/clear`, {}, {
+                headers: { 'x-auth-token': token }
+            });
+            setMessages([]); // Clear locally
+        } catch (err) {
+            console.error("Failed to clear chat", err);
+            setError("Failed to clear chat");
+        }
     };
 
     useEffect(() => {
@@ -23,11 +39,13 @@ const ChatWindow = ({ connectionId, recipientName, currentUserRole, onClose }) =
                 const res = await axios.get(`http://localhost:5000/api/chat/${connectionId}`, {
                     headers: { 'x-auth-token': token }
                 });
+                console.log("ChatWindow: Fetched messages", res.data);
                 setMessages(res.data);
                 setLoading(false);
                 scrollToBottom();
             } catch (err) {
                 console.error("Failed to fetch messages", err);
+                setError(err.response?.data?.msg || "Failed to load messages");
                 setLoading(false);
             }
         };
@@ -46,7 +64,25 @@ const ChatWindow = ({ connectionId, recipientName, currentUserRole, onClose }) =
 
         const handleReceiveMessage = (message) => {
             console.log("ChatWindow: Received message", message);
-            setMessages((prev) => [...prev, message]);
+            setMessages((prev) => {
+                // Deduplication Logic:
+                // Check if we have a temporary message with the same ID as the incoming clientMsgId
+                if (message.clientMsgId) {
+                    const tempIndex = prev.findIndex(m => m._id === message.clientMsgId);
+                    if (tempIndex !== -1) {
+                        console.log("ChatWindow: Replacing temp message with real one");
+                        const newMessages = [...prev];
+                        newMessages[tempIndex] = message; // Replace with confirmed message
+                        return newMessages;
+                    }
+                }
+
+                // Fallback: Check for exact duplicate by _id (if we received it twice)
+                if (prev.some(m => m._id === message._id)) return prev;
+
+                return [...prev, message];
+            });
+
             scrollToBottom();
             // If I receive a message and chat is open, mark it as read immediately if it's not from me
             if (message.senderRole !== currentUserRole) {
@@ -61,12 +97,26 @@ const ChatWindow = ({ connectionId, recipientName, currentUserRole, onClose }) =
             }
         };
 
+        const handleError = (data) => {
+            console.error("Socket Error:", data);
+            setError(data.message || "Connection Error");
+        };
+
+        const handleConnectError = (err) => {
+            console.error("Socket Connect Error:", err);
+            setError("Authentication failed. Retrying...");
+        };
+
         socket.on('receive_message', handleReceiveMessage);
         socket.on('messages_read', handleMessagesRead);
+        socket.on('error', handleError);
+        socket.on('connect_error', handleConnectError);
 
         return () => {
             socket.off('receive_message', handleReceiveMessage);
             socket.off('messages_read', handleMessagesRead);
+            socket.off('error', handleError);
+            socket.off('connect_error', handleConnectError);
         };
     }, [socket, connectionId, currentUserRole]);
 
@@ -77,16 +127,36 @@ const ChatWindow = ({ connectionId, recipientName, currentUserRole, onClose }) =
 
     const handleSendMessage = async (e) => {
         e.preventDefault();
+        setError(null); // Clear previous errors
         if (!newMessage.trim() || !socket) return;
 
+        const timestamp = new Date().toISOString();
+        const tempId = `temp-${Date.now()}`; // Unique Client ID
         const messageData = {
             connectionId,
-            senderRole: currentUserRole,
             message: newMessage,
+            senderRole: currentUserRole, // Used for local optimistic update
+            createdAt: timestamp,
+            clientMsgId: tempId // Send to server for echo
         };
 
-        await socket.emit('send_message', messageData);
-        setNewMessage('');
+        // Optimistic Update: Add message immediately to UI
+        setMessages((prev) => [...prev, {
+            ...messageData,
+            _id: tempId, // Use tempId as _id locally
+            senderRole: currentUserRole,
+            read: false
+        }]);
+
+        setNewMessage(''); // Clear input immediately
+        scrollToBottom();
+
+        try {
+            socket.emit('send_message', messageData);
+        } catch (err) {
+            console.error("Emit error:", err);
+            setError("Failed to send message");
+        }
     };
 
     return (
@@ -98,15 +168,25 @@ const ChatWindow = ({ connectionId, recipientName, currentUserRole, onClose }) =
                     <h3 className="font-bold">Chat with {recipientName}</h3>
                     <div className={`w-2 h-2 rounded-full ${socket?.connected ? 'bg-green-400' : 'bg-red-400 animate-pulse'}`} title={socket?.connected ? 'Connected' : 'Disconnected'}></div>
                 </div>
-                {onClose && (
-                    <button onClick={onClose} className="hover:bg-indigo-700 p-1 rounded transition-colors">
-                        <X size={20} />
+                <div className="flex items-center gap-2">
+                    <button onClick={handleClearChat} className="p-1 hover:bg-indigo-700 rounded transition-colors" title="Clear Chat">
+                        <Trash2 size={18} />
                     </button>
-                )}
+                    {onClose && (
+                        <button onClick={onClose} className="hover:bg-indigo-700 p-1 rounded transition-colors">
+                            <X size={20} />
+                        </button>
+                    )}
+                </div>
             </div>
 
             {/* Messages Area */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 dark:bg-slate-950">
+                {error && (
+                    <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-2 rounded mb-4 text-sm">
+                        {error}
+                    </div>
+                )}
                 {loading ? (
                     <p className="text-center text-gray-500 text-sm">Loading history...</p>
                 ) : messages.length === 0 ? (
