@@ -26,7 +26,7 @@ const ProgressSummaryPanel = ({ connectionId }) => {
         const fetchProgress = async () => {
             try {
                 const token = localStorage.getItem('token');
-                const res = await axios.get(`http://localhost:5000/api/patient/progress/${connectionId}`, {
+                const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/patient/progress/${connectionId}`, {
                     headers: { 'x-auth-token': token }
                 });
                 setData(res.data);

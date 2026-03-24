@@ -53,6 +53,19 @@ const registerUser = async (req, res) => {
         }
     } catch (error) {
         console.error("Register Error:", error);
+
+        // Handle Mongoose duplicate key error
+        if (error.code === 11000) {
+            const field = Object.keys(error.keyPattern)[0];
+            return res.status(400).json({ message: `An account with that ${field} already exists.` });
+        }
+
+        // Handle Mongoose validation errors
+        if (error.name === 'ValidationError') {
+            const messages = Object.values(error.errors).map(e => e.message);
+            return res.status(400).json({ message: messages.join(', ') });
+        }
+
         res.status(500).json({ message: 'Server Error' });
     }
 };

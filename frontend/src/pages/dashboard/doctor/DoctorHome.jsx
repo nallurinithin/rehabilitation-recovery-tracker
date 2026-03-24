@@ -17,7 +17,7 @@ const DoctorHome = () => {
 
                 // 1. Check for Pending Requests
                 // 1. Check for Pending Requests
-                const requestsRes = await axios.get('http://localhost:5000/api/doctors/requests?status=pending', { headers });
+                const requestsRes = await axios.get(`${import.meta.env.VITE_API_URL}/api/doctors/requests?status=pending`, { headers });
                 const pendingRequests = requestsRes.data;
 
                 if (pendingRequests.length > 0) {
@@ -27,7 +27,7 @@ const DoctorHome = () => {
                 }
 
                 // 2. Fetch Active Patients for "Ongoing Programs" view
-                const patientsRes = await axios.get('http://localhost:5000/api/doctors/active-patients', { headers });
+                const patientsRes = await axios.get(`${import.meta.env.VITE_API_URL}/api/doctors/active-patients`, { headers });
                 setPatients(patientsRes.data);
                 setLoading(false);
 

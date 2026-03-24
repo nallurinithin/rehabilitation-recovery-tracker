@@ -47,7 +47,7 @@ const OtpVerificationPage = () => {
 
         setLoading(true);
         try {
-            const res = await axios.post('http://localhost:5000/api/auth/verify-otp', { email, otp });
+            const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/auth/verify-otp`, { email, otp });
 
             if (res.data.valid) {
                 toast.success('OTP Verified!');
@@ -67,7 +67,7 @@ const OtpVerificationPage = () => {
 
         setLoading(true);
         try {
-            await axios.post('http://localhost:5000/api/auth/forgot-password', { email });
+            await axios.post(`${import.meta.env.VITE_API_URL}/api/auth/forgot-password`, { email });
             toast.success('New OTP sent!');
 
             // Update the state with new timestamp to restart timer logic correctly

@@ -15,7 +15,7 @@ const NotificationCenter = () => {
             const token = localStorage.getItem('token');
             if (!token) return;
 
-            const res = await axios.get('http://localhost:5000/api/notifications', {
+            const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/notifications`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             setNotifications(res.data);
@@ -50,7 +50,7 @@ const NotificationCenter = () => {
             setNotifications(prev => prev.map(n => n._id === id ? { ...n, read: true } : n));
             setUnreadCount(prev => Math.max(0, prev - 1));
 
-            await axios.put(`http://localhost:5000/api/notifications/${id}/read`, {}, {
+            await axios.put(`${import.meta.env.VITE_API_URL}/api/notifications/${id}/read`, {}, {
                 headers: { Authorization: `Bearer ${token}` }
             });
         } catch (error) {

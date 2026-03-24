@@ -20,7 +20,7 @@ const ForgotPasswordPage = () => {
         try {
             // Using localhost URL directly or relative path if proxy set up. Assuming direct for consistency with other files.
             // Adjust base URL as needed (e.g. from env or context).
-            await axios.post('http://localhost:5000/api/auth/forgot-password', { email });
+            await axios.post(`${import.meta.env.VITE_API_URL}/api/auth/forgot-password`, { email });
 
             // Per security reqs: "Always respond with generic success message"
             // But for UX, we tell them to check email.

@@ -12,7 +12,7 @@ const History = () => {
         const fetchHistory = async () => {
             try {
                 const token = localStorage.getItem('token');
-                const res = await axios.get('http://localhost:5000/api/doctors/history', {
+                const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/doctors/history`, {
                     headers: { 'x-auth-token': token }
                 });
                 setHistory(res.data);

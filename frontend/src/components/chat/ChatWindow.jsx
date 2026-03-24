@@ -22,7 +22,7 @@ const ChatWindow = ({ connectionId, recipientName, currentUserRole, onClose }) =
 
         try {
             const token = localStorage.getItem('token');
-            await axios.put(`http://localhost:5000/api/chat/${connectionId}/clear`, {}, {
+            await axios.put(`${import.meta.env.VITE_API_URL}/api/chat/${connectionId}/clear`, {}, {
                 headers: { 'x-auth-token': token }
             });
             setMessages([]); // Clear locally
@@ -36,7 +36,7 @@ const ChatWindow = ({ connectionId, recipientName, currentUserRole, onClose }) =
         const fetchMessages = async () => {
             try {
                 const token = localStorage.getItem('token');
-                const res = await axios.get(`http://localhost:5000/api/chat/${connectionId}`, {
+                const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/chat/${connectionId}`, {
                     headers: { 'x-auth-token': token }
                 });
                 console.log("ChatWindow: Fetched messages", res.data);

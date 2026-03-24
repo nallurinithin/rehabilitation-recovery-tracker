@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { User, Stethoscope, ArrowRight, Dna, Lock, Mail, Hash, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import PasswordStrengthMeter from './PasswordStrengthMeter';
 
+const MotionDiv = motion.div;
+
 const RegisterPage = () => {
     const navigate = useNavigate();
     const [role, setRole] = useState('patient'); // 'patient' or 'doctor'
@@ -49,7 +51,7 @@ const RegisterPage = () => {
         }
 
         try {
-            const response = await fetch('http://localhost:5000/api/auth/register', {
+            const response = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/register`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ...formData, role })
@@ -59,10 +61,10 @@ const RegisterPage = () => {
 
             if (!response.ok) {
                 // Check if it's a "User already exists" error and format clearly
-                if (data.msg && data.msg.includes('already exists')) {
-                    throw new Error(`Registration Failed: ${data.msg}. Please use different credentials.`);
+                if (data.message && data.message.includes('already exists')) {
+                    throw new Error(`Registration Failed: ${data.message}. Please use different credentials.`);
                 }
-                throw new Error(data.msg || (data.errors ? data.errors[0].msg : 'Registration failed'));
+                throw new Error(data.message || (data.errors ? data.errors[0].msg : 'Registration failed'));
             }
 
             // Success - Navigate to login with role pre-selected
@@ -119,14 +121,14 @@ const RegisterPage = () => {
                         {/* Error Message */}
                         <AnimatePresence>
                             {error && (
-                                <motion.div
+                                <MotionDiv
                                     initial={{ opacity: 0, height: 0 }}
                                     animate={{ opacity: 1, height: 'auto' }}
                                     exit={{ opacity: 0, height: 0 }}
                                     className="bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 p-3 rounded-lg flex items-center gap-2 text-sm"
                                 >
                                     <AlertCircle size={16} /> {error}
-                                </motion.div>
+                                </MotionDiv>
                             )}
                         </AnimatePresence>
 
@@ -159,7 +161,7 @@ const RegisterPage = () => {
                         {/* Role Specific Fields */}
                         <AnimatePresence mode='wait'>
                             {role === 'patient' ? (
-                                <motion.div
+                                <MotionDiv
                                     key="patient-fields"
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
@@ -189,9 +191,9 @@ const RegisterPage = () => {
                                         </div>
                                         <p className="mt-1 text-xs text-gray-500">Click generate to get your unique recovery tracking ID.</p>
                                     </div>
-                                </motion.div>
+                                </MotionDiv>
                             ) : (
-                                <motion.div
+                                <MotionDiv
                                     key="doctor-fields"
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
@@ -225,7 +227,7 @@ const RegisterPage = () => {
                                             </select>
                                         </div>
                                     </div>
-                                </motion.div>
+                                </MotionDiv>
                             )}
                         </AnimatePresence>
 
@@ -239,6 +241,7 @@ const RegisterPage = () => {
                                 <input
                                     name="email"
                                     type="email"
+                                    autoComplete='new-email'
                                     required
                                     value={formData.email}
                                     onChange={handleChange}
@@ -259,6 +262,7 @@ const RegisterPage = () => {
                                     <input
                                         name="password"
                                         type={showPassword ? "text" : "password"}
+                                        autoComplete='new-password'
                                         required
                                         value={formData.password}
                                         onChange={handleChange}
@@ -285,6 +289,7 @@ const RegisterPage = () => {
                                     <input
                                         name="confirmPassword"
                                         type={showConfirmPassword ? "text" : "password"}
+                                        autoComplete='new-password'
                                         required
                                         value={formData.confirmPassword}
                                         onChange={handleChange}

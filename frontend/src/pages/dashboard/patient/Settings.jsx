@@ -38,7 +38,7 @@ const PatientSettings = () => {
     const fetchSettings = async () => {
         try {
             const token = localStorage.getItem('token');
-            const res = await axios.get('http://localhost:5000/api/auth/me', {
+            const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/auth/me`, {
                 headers: { 'x-auth-token': token }
             });
             setUser(res.data);
@@ -70,7 +70,7 @@ const PatientSettings = () => {
         e.preventDefault();
         try {
             const token = localStorage.getItem('token');
-            await axios.put('http://localhost:5000/api/auth/profile', profileForm, {
+            await axios.put(`${import.meta.env.VITE_API_URL}/api/auth/profile`, profileForm, {
                 headers: { 'x-auth-token': token }
             });
             toast.success("Profile Updated");
@@ -94,7 +94,7 @@ const PatientSettings = () => {
         }
 
         try {
-            await axios.put('http://localhost:5000/api/auth/settings', payload, {
+            await axios.put(`${import.meta.env.VITE_API_URL}/api/auth/settings`, payload, {
                 headers: { 'x-auth-token': token }
             });
             // toast.success("Saved");
@@ -109,7 +109,7 @@ const PatientSettings = () => {
 
         try {
             const token = localStorage.getItem('token');
-            await axios.delete('http://localhost:5000/api/auth/account', {
+            await axios.delete(`${import.meta.env.VITE_API_URL}/api/auth/account`, {
                 headers: { 'x-auth-token': token }
             });
             localStorage.clear();
@@ -137,7 +137,7 @@ const PatientSettings = () => {
         e.preventDefault();
         try {
             const token = localStorage.getItem('token');
-            await axios.put('http://localhost:5000/api/auth/change-password', passwordForm, {
+            await axios.put(`${import.meta.env.VITE_API_URL}/api/auth/change-password`, passwordForm, {
                 headers: { 'x-auth-token': token }
             });
             toast.success("Password Updated Successfully");

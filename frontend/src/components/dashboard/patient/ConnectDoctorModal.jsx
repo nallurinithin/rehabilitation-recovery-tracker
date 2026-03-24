@@ -50,7 +50,7 @@ const ConnectDoctorModal = ({ isOpen, onClose }) => {
             const token = localStorage.getItem('token');
             console.log("Searching for domain:", domain, "Token:", token ? "Present" : "Missing");
 
-            const res = await fetch(`http://localhost:5000/api/doctors/search?domain=${encodeURIComponent(domain)}`, {
+            const res = await fetch(`${import.meta.env.VITE_API_URL}/api/doctors/search?domain=${encodeURIComponent(domain)}`, {
                 headers: { 'x-auth-token': token }
             });
 
@@ -83,7 +83,7 @@ const ConnectDoctorModal = ({ isOpen, onClose }) => {
         setLoading(true);
         try {
             const token = localStorage.getItem('token');
-            const res = await fetch(`http://localhost:5000/api/doctors/check-connection/${doctor._id}`, {
+            const res = await fetch(`${import.meta.env.VITE_API_URL}/api/doctors/check-connection/${doctor._id}`, {
                 headers: { 'x-auth-token': token }
             });
             const data = await res.json();
@@ -137,7 +137,7 @@ const ConnectDoctorModal = ({ isOpen, onClose }) => {
 
             const user = JSON.parse(userString);
 
-            const res = await fetch('http://localhost:5000/api/doctors/connect', {
+            const res = await fetch(`${import.meta.env.VITE_API_URL}/api/doctors/connect`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

@@ -57,10 +57,10 @@ const PatientWorkspace = () => {
                 const headers = { 'x-auth-token': token };
 
                 const [connRes, updatesRes, tasksRes, manualRes] = await Promise.all([
-                    axios.get(`http://localhost:5000/api/doctors/connection/${id}`, { headers }),
-                    axios.get(`http://localhost:5000/api/doctors/patient-updates/${id}`, { headers }),
-                    axios.get(`http://localhost:5000/api/doctors/connection/${id}/tasks`, { headers }),
-                    axios.get(`http://localhost:5000/api/doctors/connection/${id}/manual-tasks`, { headers })
+                    axios.get(`${import.meta.env.VITE_API_URL}/api/doctors/connection/${id}`, { headers }),
+                    axios.get(`${import.meta.env.VITE_API_URL}/api/doctors/patient-updates/${id}`, { headers }),
+                    axios.get(`${import.meta.env.VITE_API_URL}/api/doctors/connection/${id}/tasks`, { headers }),
+                    axios.get(`${import.meta.env.VITE_API_URL}/api/doctors/connection/${id}/manual-tasks`, { headers })
                 ]);
 
                 setConnection(connRes.data);
@@ -81,7 +81,7 @@ const PatientWorkspace = () => {
         e.preventDefault();
         try {
             const token = localStorage.getItem('token');
-            const res = await axios.get(`http://localhost:5000/api/videos/search?query=${searchQuery}`, {
+            const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/videos/search?query=${searchQuery}`, {
                 headers: { 'x-auth-token': token }
             });
             setVideos(res.data);
@@ -110,7 +110,7 @@ const PatientWorkspace = () => {
 
         try {
             const token = localStorage.getItem('token');
-            const res = await axios.post('http://localhost:5000/api/doctors/assign-plan', {
+            const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/doctors/assign-plan`, {
                 connectionId: id,
                 videoId: video._id,
                 videoTitle: video.title,
@@ -135,7 +135,7 @@ const PatientWorkspace = () => {
 
         try {
             const token = localStorage.getItem('token');
-            const res = await axios.post('http://localhost:5000/api/doctors/manual-tasks', {
+            const res = await axios.post(`${import.meta.env.VITE_API_URL}/api/doctors/manual-tasks`, {
                 connectionId: id,
                 ...newTask
             }, { headers: { 'x-auth-token': token } });
@@ -170,10 +170,10 @@ const PatientWorkspace = () => {
 
             // Execute deletes
             if (videoIdsToDelete.length > 0) {
-                await axios.post('http://localhost:5000/api/doctors/tasks/delete', { taskIds: videoIdsToDelete }, { headers: { 'x-auth-token': token } });
+                await axios.post(`${import.meta.env.VITE_API_URL}/api/doctors/tasks/delete`, { taskIds: videoIdsToDelete }, { headers: { 'x-auth-token': token } });
             }
             if (manualIdsToDelete.length > 0) {
-                await axios.post('http://localhost:5000/api/doctors/manual-tasks/delete-batch', { taskIds: manualIdsToDelete }, { headers: { 'x-auth-token': token } });
+                await axios.post(`${import.meta.env.VITE_API_URL}/api/doctors/manual-tasks/delete-batch`, { taskIds: manualIdsToDelete }, { headers: { 'x-auth-token': token } });
             }
 
             // Update State
@@ -193,7 +193,7 @@ const PatientWorkspace = () => {
         if (!window.confirm("Are you sure you want to remove this patient from your active list?")) return;
         try {
             const token = localStorage.getItem('token');
-            await axios.put(`http://localhost:5000/api/doctors/connection/${id}/archive`, {}, { headers: { 'x-auth-token': token } });
+            await axios.put(`${import.meta.env.VITE_API_URL}/api/doctors/connection/${id}/archive`, {}, { headers: { 'x-auth-token': token } });
             navigate('/dashboard/doctor');
         } catch (err) {
             console.error("Archive failed", err);
@@ -384,8 +384,8 @@ const PatientWorkspace = () => {
                             if (!window.confirm("Are you sure you want to clear the patient's progress? This will reset all task completions.")) return;
                             try {
                                 const token = localStorage.getItem('token');
-                                await axios.put(`http://localhost:5000/api/doctors/connection/${id}/reset-progress`, {}, { headers: { 'x-auth-token': token } });
-                                const tasksRes = await axios.get(`http://localhost:5000/api/doctors/connection/${id}/tasks`, { headers: { 'x-auth-token': token } });
+                                await axios.put(`${import.meta.env.VITE_API_URL}/api/doctors/connection/${id}/reset-progress`, {}, { headers: { 'x-auth-token': token } });
+                                const tasksRes = await axios.get(`${import.meta.env.VITE_API_URL}/api/doctors/connection/${id}/tasks`, { headers: { 'x-auth-token': token } });
                                 // Manual tasks don't have a specific reset progress endpoint yet, but usually statuses are reset. 
                                 // For now we just reset video tasks as per previous logic, or we can just fetch to refresh.
                                 // Ideally manual tasks should also be reset. 
@@ -508,9 +508,9 @@ const PatientWorkspace = () => {
                                     if (!window.confirm("Are you sure you want to clear all updates logs and files?")) return;
                                     try {
                                         const token = localStorage.getItem('token');
-                                        await axios.delete(`http://localhost:5000/api/doctors/connection/${id}/updates`, { headers: { 'x-auth-token': token } });
+                                        await axios.delete(`${import.meta.env.VITE_API_URL}/api/doctors/connection/${id}/updates`, { headers: { 'x-auth-token': token } });
                                         // Refresh updates
-                                        const updatesRes = await axios.get(`http://localhost:5000/api/doctors/patient-updates/${id}`, { headers: { 'x-auth-token': token } });
+                                        const updatesRes = await axios.get(`${import.meta.env.VITE_API_URL}/api/doctors/patient-updates/${id}`, { headers: { 'x-auth-token': token } });
                                         setUpdates(updatesRes.data);
                                         alert("Updates cleared successfully.");
                                     } catch (err) { console.error("Clear updates failed", err); alert("Failed to clear updates."); }
@@ -523,7 +523,7 @@ const PatientWorkspace = () => {
                             ) : (
                                 <div className="flex flex-wrap gap-2">
                                     {updates.flatMap(u => u.files || []).map((file, idx) => (
-                                        <a key={idx} href={`http://localhost:5000${file.path}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 rounded-lg text-sm text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition-colors">
+                                        <a key={idx} href={`${import.meta.env.VITE_API_URL}${file.path}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 px-3 py-2 bg-indigo-50 dark:bg-slate-800 border border-indigo-100 dark:border-slate-700 rounded-lg text-sm text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition-colors">
                                             {file.mimeType && file.mimeType.includes('image') ? <Plus size={14} /> : <FileText size={14} />}
                                             <span className="truncate max-w-[150px]">{file.originalName}</span>
                                             <Download size={12} className="opacity-50" />

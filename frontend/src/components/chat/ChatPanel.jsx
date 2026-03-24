@@ -21,8 +21,8 @@ const ChatPanel = ({ isOpen, onClose, currentUserRole }) => {
         try {
             const token = localStorage.getItem('token');
             const endpoint = currentUserRole === 'patient'
-                ? 'http://localhost:5000/api/doctors/active-doctors'
-                : 'http://localhost:5000/api/doctors/active-patients';
+                ? `${import.meta.env.VITE_API_URL}/api/doctors/active-doctors`
+                : `${import.meta.env.VITE_API_URL}/api/doctors/active-patients`;
 
             const res = await axios.get(endpoint, {
                 headers: { 'x-auth-token': token }

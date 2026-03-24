@@ -17,7 +17,7 @@ const PatientNavbar = ({ onOpenChat }) => {
                 const token = localStorage.getItem('token');
                 if (!token) return;
 
-                const res = await axios.get('http://localhost:5000/api/auth/me', {
+                const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/auth/me`, {
                     headers: { 'x-auth-token': token }
                 });
 

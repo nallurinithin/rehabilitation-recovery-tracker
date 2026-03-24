@@ -39,7 +39,7 @@ const FindDoctor = () => {
         setLoading(true);
         try {
             const token = localStorage.getItem('token');
-            const res = await fetch(`http://localhost:5000/api/doctors/search?domain=${encodeURIComponent(domain)}`, {
+            const res = await fetch(`${import.meta.env.VITE_API_URL}/api/doctors/search?domain=${encodeURIComponent(domain)}`, {
                 headers: { 'x-auth-token': token }
             });
             const data = await res.json();
@@ -58,7 +58,7 @@ const FindDoctor = () => {
             const token = localStorage.getItem('token');
             const user = JSON.parse(localStorage.getItem('user'));
 
-            const res = await fetch('http://localhost:5000/api/doctors/connect', {
+            const res = await fetch(`${import.meta.env.VITE_API_URL}/api/doctors/connect`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

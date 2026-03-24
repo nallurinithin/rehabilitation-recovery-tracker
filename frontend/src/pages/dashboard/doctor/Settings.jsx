@@ -43,7 +43,7 @@ const DoctorSettings = () => {
     const fetchSettings = async () => {
         try {
             const token = localStorage.getItem('token');
-            const res = await axios.get('http://localhost:5000/api/auth/me', {
+            const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/auth/me`, {
                 headers: { 'x-auth-token': token }
             });
             setUser(res.data);
@@ -79,8 +79,8 @@ const DoctorSettings = () => {
             const isProfileUpdate = ['experience', 'patientsTreated', 'successRate', 'about', 'availabilityStatus', 'profileForm'].includes(payloadKey);
 
             const url = isProfileUpdate
-                ? 'http://localhost:5000/api/auth/profile'
-                : 'http://localhost:5000/api/auth/settings';
+                ? `${import.meta.env.VITE_API_URL}/api/auth/profile`
+                : `${import.meta.env.VITE_API_URL}/api/auth/settings`;
 
             // Construct body
             let body = {};
@@ -129,7 +129,7 @@ const DoctorSettings = () => {
 
         try {
             const token = localStorage.getItem('token');
-            await axios.delete('http://localhost:5000/api/auth/account', {
+            await axios.delete(`${import.meta.env.VITE_API_URL}/api/auth/account`, {
                 headers: { 'x-auth-token': token }
             });
             toast.success("Account Deactivated");
@@ -157,7 +157,7 @@ const DoctorSettings = () => {
         e.preventDefault();
         try {
             const token = localStorage.getItem('token');
-            await axios.put('http://localhost:5000/api/auth/change-password', passwordForm, {
+            await axios.put(`${import.meta.env.VITE_API_URL}/api/auth/change-password`, passwordForm, {
                 headers: { 'x-auth-token': token }
             });
             toast.success("Password Updated Successfully");

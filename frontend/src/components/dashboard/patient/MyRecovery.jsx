@@ -14,7 +14,7 @@ const MyRecovery = () => {
         const fetchPrograms = async () => {
             try {
                 const token = localStorage.getItem('token');
-                const res = await axios.get('http://localhost:5000/api/doctors/active-doctors', {
+                const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/doctors/active-doctors`, {
                     headers: { 'x-auth-token': token }
                 });
                 setPrograms(res.data);

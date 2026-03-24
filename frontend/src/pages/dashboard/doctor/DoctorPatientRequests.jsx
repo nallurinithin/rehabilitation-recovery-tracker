@@ -22,7 +22,7 @@ const DoctorPatientRequests = () => {
         setLoading(true);
         try {
             const token = localStorage.getItem('token');
-            const res = await axios.get(`http://localhost:5000/api/doctors/requests?status=${activeTab}`, {
+            const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/doctors/requests?status=${activeTab}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             setRequests(res.data);
@@ -37,7 +37,7 @@ const DoctorPatientRequests = () => {
     const handleAccept = async (id) => {
         try {
             const token = localStorage.getItem('token');
-            await axios.put(`http://localhost:5000/api/doctors/request/${id}/accept`, {}, {
+            await axios.put(`${import.meta.env.VITE_API_URL}/api/doctors/request/${id}/accept`, {}, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             toast.success("Request Accepted");
@@ -62,7 +62,7 @@ const DoctorPatientRequests = () => {
 
         try {
             const token = localStorage.getItem('token');
-            await axios.put(`http://localhost:5000/api/doctors/request/${selectedRequestId}/decline`,
+            await axios.put(`${import.meta.env.VITE_API_URL}/api/doctors/request/${selectedRequestId}/decline`,
                 { reason: declineReason },
                 { headers: { Authorization: `Bearer ${token}` } }
             );

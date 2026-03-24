@@ -44,8 +44,7 @@ const io = new Server(server, {
 app.use(cors({
     origin: '*',
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-auth-token'],
-    credentials: true
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-auth-token']
 }));
 app.use(express.json());
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
@@ -201,8 +200,28 @@ io.on('connection', (socket) => {
 // Database Connection
 const connectDB = async () => {
     try {
-        await mongoose.connect(process.env.MONGO_URI);
-        console.log('MongoDB Connected Successfully');
+        const mongoUri = process.env.MONGO_URI;
+        if (!mongoUri) {
+            throw new Error('MONGO_URI is not set');
+        }
+
+        // If the URI doesn't specify a database (e.g. ends with "/" or "/?"), MongoDB defaults to "test".
+        // Default to the project DB name to avoid writing to the wrong database.
+        let uriDbName = '';
+        try {
+            const parsed = new URL(mongoUri);
+            uriDbName = (parsed.pathname || '').replace(/^\//, '').trim();
+        } catch {
+            // Ignore parse failures; we'll just not infer dbName.
+        }
+
+        const options = {};
+        if (!uriDbName) {
+            options.dbName = process.env.MONGO_DB_NAME || 'rehabtracer';
+        }
+
+        await mongoose.connect(mongoUri, options);
+        console.log(`MongoDB Connected Successfully (db: ${mongoose.connection.name})`);
     } catch (err) {
         console.error('MongoDB Connection Failed:', err.message);
         process.exit(1);
@@ -211,11 +230,45 @@ const connectDB = async () => {
 
 import initCronJobs from './cronJob.js';
 
-connectDB().then(() => {
-    initCronJobs(); // Start Scheduler
-});
-
 const PORT = process.env.PORT || 5000;
 
-server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-// Modified to force restart 7
+const startServer = async () => {
+    await connectDB();
+    initCronJobs();
+
+    server.on('error', (err) => {
+        if (err && err.code === 'EADDRINUSE') {
+            console.error(`Port ${PORT} is already in use. Stop the other process or change PORT in .env.`);
+        } else {
+            console.error('Server error:', err);
+        }
+        process.exit(1);
+    });
+
+    server.listen(PORT, () => {
+        console.log(`Server running on port ${PORT}`);
+    });
+};
+
+startServer();
+
+// Graceful shutdown — release port on SIGINT/SIGTERM
+const shutdown = () => {
+    console.log('Shutting down gracefully...');
+    server.close(() => {
+        mongoose.connection.close(false).then(() => {
+            console.log('MongoDB connection closed.');
+            process.exit(0);
+        });
+    });
+    // Force exit after 3s if graceful close hangs
+    setTimeout(() => process.exit(0), 3000);
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+// Nodemon sends SIGUSR2 before restart
+process.once('SIGUSR2', () => {
+    server.close(() => {
+        process.kill(process.pid, 'SIGUSR2');
+    });
+});
